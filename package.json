@@ -1,0 +1,1 @@
+{"name":"wasl-backend","version":"4.0.0","private":true,"description":"WASL backend - Node, no external dependencies","main":"server.js","scripts":{"start":"node server.js"},"engines":{"node":">=18"}}
