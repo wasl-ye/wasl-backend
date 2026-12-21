@@ -1,0 +1,70 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة إدارة وَصْل WASL</title><style>
+body{font-family:system-ui,sans-serif;background:#f3f7f5;color:#12211d;margin:0;padding:18px}
+h1{color:#074a3e}.card{background:#fff;border:1px solid #d8e6e0;border-radius:18px;padding:16px;margin:14px 0}
+button{background:#0b6b5a;color:#fff;border:0;border-radius:12px;padding:9px 16px;cursor:pointer;margin:3px}
+button.alt{background:#eaf3f0;color:#074a3e}button.warn{background:#f2a93b;color:#2a1a00}
+input,select{padding:10px;border:1px solid #d8e6e0;border-radius:12px;margin:3px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #eef3f1;padding:8px;text-align:right}
+.stat{display:inline-block;background:#e2f0eb;border-radius:14px;padding:12px 18px;margin:4px;font-weight:700}
+</style></head><body>
+<h1>وَصْل WASL — لوحة الإدارة</h1><p>كل خدماتك أقرب إليك • البداية صنعاء</p>
+<div class="card"><label>رمز الإدارة: <input id="tok" type="password" placeholder="ADMIN_TOKEN"></label>
+<button onclick="load()">تحميل البيانات</button> <span id="msg"></span><div id="stats"></div></div>
+<div class="card"><h2>الإعدادات والعمولات</h2>
+عمولة % <input id="comm" type="number" style="width:80px"> رسوم طلب <input id="fee" type="number" style="width:90px">
+رسوم إلغاء <input id="cfee" type="number" style="width:90px"> حد أدنى <input id="minp" type="number" style="width:90px">
+<button onclick="saveConfig()">حفظ</button></div>
+<div class="card"><h2>طلبات تسجيل مقدمي الخدمة</h2><div id="providers"></div></div>
+<div class="card"><h2>الطلبات</h2><div id="orders"></div></div>
+<div class="card"><h2>إدارة المحافظ — طلبات الشحن</h2><div id="charges"></div>
+<h2>طلبات السحب</h2><div id="withdrawals"></div>
+<h2>الحركات المالية (قيود مزدوجة)</h2><div id="ledger"></div></div>
+<div class="card"><h2>الخدمات</h2><input id="svname" placeholder="اسم خدمة جديدة"><button onclick="addService()">إضافة</button><div id="services"></div></div>
+<div class="card"><h2>المدن والإعلانات</h2><input id="city" placeholder="مدينة جديدة"><button onclick="addCity()">إضافة مدينة</button>
+<input id="ad" placeholder="نص إعلان / عرض"><button onclick="addAd()">نشر إعلان</button><div id="cities"></div></div>
+<div class="card"><h2>الشكاوى والتقييمات</h2><div id="complaints"></div><h2>رسائل الدعم</h2><div id="support"></div><h2>المستخدمون المسجلون</h2><div id="users"></div></div>
+<script>
+let S=null;const H=()=>({ 'Content-Type':'application/json',Authorization:'Bearer '+document.getElementById('tok').value});
+async function api(p,b){const r=await fetch(p,{method:'POST',headers:H(),body:JSON.stringify(b||{})});return r.json()}
+function tbl(rows,cols){if(!rows.length)return '<p>لا بيانات بعد</p>';
+ return '<table><tr>'+cols.map(c=>'<th>'+c[0]+'</th>').join('')+'</tr>'+
+ rows.map(r=>'<tr>'+cols.map(c=>'<td>'+(c[1](r)??'')+'</td>').join('')+'</tr>').join('')+'</table>'}
+async function load(){const r=await fetch('/admin/state',{headers:H()});if(!r.ok){msg.textContent='رمز غير صحيح';return}
+ S=await r.json();msg.textContent='تم التحميل ✓';
+ const comm=S.ledger.filter(e=>e.account==='wasl:commission').reduce((s,e)=>s+e.credit,0);
+ stats.innerHTML='<span class="stat">طلبات: '+S.orders.length+'</span><span class="stat">مقدمو خدمة: '+S.providers.length+
+ '</span><span class="stat">عمولات وَصْل: '+comm+' ر.ي</span><span class="stat">شحن معلق: '+S.charges.filter(c=>c.status==='قيد المراجعة').length+'</span><span class="stat">دفع بانتظار التأكيد: '+S.orders.filter(o=>o.payStatus==='قيد المراجعة').length+'</span>';
+ commEl=document.getElementById('comm');commEl.value=S.config.commission;fee.value=S.config.orderFee;cfee.value=S.config.cancelFee;minp.value=S.config.minPrice;
+ providers.innerHTML=tbl(S.providers,[['الاسم',r=>r.name],['النوع',r=>r.type],['الهاتف',r=>r.phone],['المدينة/المنطقة',r=>r.city+' / '+r.area],['الحالة',r=>r.status],
+  ['إجراء',r=>`<button onclick="pstat('${r.id}','مفعّل')">موافقة وتفعيل</button><button class="alt" onclick="pstat('${r.id}','مرفوض')">رفض</button><button class="warn" onclick="pstat('${r.id}','موقوف')">إيقاف</button>`]]);
+ orders.innerHTML=tbl(S.orders,[['النوع',r=>r.type],['التفاصيل',r=>r.details],['المبلغ',r=>r.amount],['العمولة',r=>r.commission],
+  ['الدفع',r=>r.pay],['حالة الدفع',r=>r.payStatus||''],['رقم العملية',r=>r.payTxn||''],
+  ['الإيصال',r=>r.receiptImage?`<a href="data:image/jpeg;base64,${r.receiptImage}" target="_blank"><img src="data:image/jpeg;base64,${r.receiptImage}" style="width:74px;border-radius:10px;border:1px solid #d8e6e0"></a>`:''],
+  ['مقدم الخدمة',r=>r.provider||''],['الحالة',r=>r.status],
+  ['تأكيد الدفع',r=>r.payStatus==='قيد المراجعة'?`<button onclick="payApprove('${r.id}',true)">تأكيد الدفع وإرسال الطلب</button><button class="alt" onclick="payApprove('${r.id}',false)">رفض الدفع</button>`:'']]);
+ charges.innerHTML=tbl(S.charges,[['المبلغ',r=>r.amount],['الوسيلة',r=>r.method],['رقم العملية',r=>r.txn],['المرسل',r=>r.sender||''],
+  ['الإيصال',r=>r.receiptImage?`<a href="data:image/jpeg;base64,${r.receiptImage}" target="_blank"><img src="data:image/jpeg;base64,${r.receiptImage}" style="width:74px;border-radius:10px;border:1px solid #d8e6e0"></a>`:''],['الحالة',r=>r.status],
+  ['إجراء',r=>r.status==='قيد المراجعة'?`<button onclick="charge('${r.id}',true)">اعتماد بعد التحقق</button><button class="alt" onclick="charge('${r.id}',false)">رفض</button>`:'']]);
+ withdrawals.innerHTML=tbl(S.withdrawals,[['المبلغ',r=>r.amount],['الوسيلة',r=>r.method],['الحساب',r=>r.account],['الحالة',r=>r.status],
+  ['إجراء',r=>`<button onclick="wd('${r.id}','تمت الموافقة')">موافقة</button><button onclick="wd('${r.id}','مكتمل')">مكتمل</button><button class="alt" onclick="wd('${r.id}','مرفوض')">رفض</button>`]]);
+ ledger.innerHTML=tbl(S.ledger.slice(-50).reverse(),[['الحساب',r=>r.account],['مدين',r=>r.debit||''],['دائن',r=>r.credit||''],['البيان',r=>r.memo],['الوقت',r=>r.at]]);
+ services.innerHTML=tbl(S.services,[['الخدمة',r=>r.name],['إجراء',r=>`<button class="alt" onclick="delService('${r.id}')">حذف</button>`]]);
+ cities.innerHTML='<p>المدن: '+S.cities.join('، ')+'</p><p>الإعلانات: '+S.ads.map(a=>a.text).join(' | ')+'</p>';
+ support.innerHTML=tbl(S.support||[],[['الرسالة',r=>r.text],['الهاتف',r=>r.phone||''],['الحالة',r=>r.status],['الوقت',r=>r.at],
+  ['إجراء',r=>`<button onclick="sup('${r.id}','تم الرد')">تم الرد</button><button class="alt" onclick="sup('${r.id}','مغلقة')">إغلاق</button>`]]);
+ users.innerHTML=tbl(S.users||[],[['الاسم',r=>r.name],['الهاتف',r=>r.phone],['منذ',r=>r.at]]);
+ complaints.innerHTML=tbl(S.complaints,[['شكوى',r=>r.text],['طلب',r=>r.order],['الوقت',r=>r.at]])+
+  tbl(S.ratings,[['تقييم',r=>r.stars],['تعليق',r=>r.comment]]);}
+async function pstat(id,status){await api('/admin/provider-status',{id,status});load()}
+async function charge(id,approve){await api('/admin/charge-approve',{id,approve});load()}
+async function payApprove(id,approve){let reason='';if(!approve){reason=prompt('سبب رفض الدفع (يظهر للزبون):','لم نتمكن من التحقق من التحويل، تأكد من الإيصال ورقم العملية وأعد الإرسال')||''}
+ await api('/admin/payment-approve',{id,approve,reason});load()}
+async function wd(id,status){await api('/admin/withdraw-status',{id,status});load()}
+async function saveConfig(){await api('/admin/config',{commission:+comm.value,orderFee:+fee.value,cancelFee:+cfee.value,minPrice:+minp.value});load()}
+async function addService(){await api('/admin/service',{name:svname.value});load()}
+async function delService(id){await api('/admin/service',{id,delete:true});load()}
+async function addCity(){S.cities.push(city.value);await api('/admin/cities',{cities:S.cities});load()}
+async function sup(id,status){await api('/admin/support-status',{id,status});load()}
+async function addAd(){await api('/admin/ads',{text:ad.value});load()}
+</script></body></html>
