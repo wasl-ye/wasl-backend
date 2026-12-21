@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: wasl-backend
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: "node server.js"
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_TOKEN
+        sync: false
+      - key: NEON_DATABASE_URL
+        sync: false
