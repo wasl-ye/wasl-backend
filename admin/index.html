@@ -36,12 +36,12 @@ async function load(){const r=await fetch('/admin/state',{headers:H()});if(!r.ok
  stats.innerHTML='<span class="stat">طلبات: '+S.orders.length+'</span><span class="stat">مقدمو خدمة: '+S.providers.length+
  '</span><span class="stat">عمولات وَصْل: '+comm+' ر.ي</span><span class="stat">شحن معلق: '+S.charges.filter(c=>c.status==='قيد المراجعة').length+'</span><span class="stat">دفع بانتظار التأكيد: '+S.orders.filter(o=>o.payStatus==='قيد المراجعة').length+'</span>';
  commEl=document.getElementById('comm');commEl.value=S.config.commission;fee.value=S.config.orderFee;cfee.value=S.config.cancelFee;minp.value=S.config.minPrice;
- providers.innerHTML=tbl(S.providers,[['الاسم',r=>r.name],['النوع',r=>r.type],['الهاتف',r=>r.phone],['المدينة/المنطقة',r=>r.city+' / '+r.area],['الحالة',r=>r.status],
+ providers.innerHTML=tbl(S.providers,[['الاسم',r=>r.name],['النوع',r=>r.type],['الهاتف',r=>r.phone],['المدينة/المنطقة',r=>r.city+' / '+r.area],['الحالة',r=>r.status],['متاح',r=>r.available===false?'لا':'نعم'],['المركبة',r=>r.vehicle||''],
   ['إجراء',r=>`<button onclick="pstat('${r.id}','مفعّل')">موافقة وتفعيل</button><button class="alt" onclick="pstat('${r.id}','مرفوض')">رفض</button><button class="warn" onclick="pstat('${r.id}','موقوف')">إيقاف</button>`]]);
  orders.innerHTML=tbl(S.orders,[['النوع',r=>r.type],['التفاصيل',r=>r.details],['المبلغ',r=>r.amount],['العمولة',r=>r.commission],
   ['الدفع',r=>r.pay],['حالة الدفع',r=>r.payStatus||''],['رقم العملية',r=>r.payTxn||''],
   ['الإيصال',r=>r.receiptImage?`<a href="data:image/jpeg;base64,${r.receiptImage}" target="_blank"><img src="data:image/jpeg;base64,${r.receiptImage}" style="width:74px;border-radius:10px;border:1px solid #d8e6e0"></a>`:''],
-  ['مقدم الخدمة',r=>r.provider||''],['الحالة',r=>r.status],
+  ['العميل',r=>(r.customerName||'')+' '+(r.customerPhone||'')],['مقدم الخدمة',r=>r.provider||'— بانتظار قبول حقيقي —'],['الحالة',r=>r.status],
   ['تأكيد الدفع',r=>r.payStatus==='قيد المراجعة'?`<button onclick="payApprove('${r.id}',true)">تأكيد الدفع وإرسال الطلب</button><button class="alt" onclick="payApprove('${r.id}',false)">رفض الدفع</button>`:'']]);
  charges.innerHTML=tbl(S.charges,[['المبلغ',r=>r.amount],['الوسيلة',r=>r.method],['رقم العملية',r=>r.txn],['المرسل',r=>r.sender||''],
   ['الإيصال',r=>r.receiptImage?`<a href="data:image/jpeg;base64,${r.receiptImage}" target="_blank"><img src="data:image/jpeg;base64,${r.receiptImage}" style="width:74px;border-radius:10px;border:1px solid #d8e6e0"></a>`:''],['الحالة',r=>r.status],
